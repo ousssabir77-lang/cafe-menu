@@ -518,7 +518,6 @@
   .social-btn{ width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18); backdrop-filter:blur(10px); transition:transform .2s; }
   .social-btn:hover{ transform:translateY(-3px); }
   .social-fields input{ margin-bottom:8px; }
-  #syncBtn{ display:none !important; }
   .field input[type=time], .field select{ width:100%; background:rgba(0,0,0,.2); border:1px solid var(--line); color:var(--cream); border-radius:10px; padding:10px 12px; font-family:'Tajawal'; font-size:16px; color-scheme:dark; }
   .offer-code{ font-family:monospace; letter-spacing:3px; font-size:1.5rem; font-weight:900; color:var(--gold); border:2px dashed var(--gold); padding:12px; border-radius:14px; margin:14px 0 8px; user-select:all; }
   .review-wrap{ position:relative; z-index:2; display:flex; justify-content:center; padding:10px 20px 30px; }
@@ -655,6 +654,11 @@
   </div>
 </div>
 
+<div class="overlay" id="codeOverlay"><div class="modal">
+    <h3 id="codeTitle"></h3>
+    <div class="field"><label id="codeLabel"></label><input id="codeInput" type="password" autocomplete="off" placeholder="••••••"></div>
+    <div class="modal-actions"><button class="btn btn-secondary" id="cancelCodeBtn"></button><button class="btn btn-primary" id="confirmCodeBtn"></button></div>
+  </div></div>
 <div class="overlay" id="passOverlay">
   <div class="modal">
     <h3 id="passModalTitle">دخول المالك</h3>
@@ -852,7 +856,9 @@
 <script>
 // owner login uses Supabase Auth (email + password)
 const LANG_KEY = "cafe-lang-pref-demo";
-const DEMO_MODE = true; // true = admin opens without login and changes are NOT saved
+const DEMO_MODE = false; // true = admin opens without login and changes are NOT saved
+const LOGIN_MODE = "code"; // "code" = access code only (saves with the public key) | "email" = code + Supabase email login
+const ACCESS_CODE_HASH = "3abe485ad5cb5bc8718ca61c07870b05bfe6c68efa79aa111de076ce39039e2e"; // SHA-256 of the 3-tap access code
 
 /* ---------- Supabase config ---------- */
 const SUPABASE_URL = "https://fxvdlnfhuwygfnrmetdy.supabase.co";
@@ -968,6 +974,9 @@ const UI = {
   offerCopied: { ar:"تم النسخ", fr:"Copié", en:"Copied" },
   liquidClear: { ar:"مستوى الشفافية (يمين = أكثر شفافية)", fr:"Transparence (droite = plus transparent)", en:"Transparency (right = clearer)" },
   liquidRefract: { ar:"شدة الانكسار (0 = إيقاف، أخف على الجوال)", fr:"Réfraction (0 = désactivée)", en:"Refraction (0 = off, lighter on phones)" },
+  codeTitle: { ar:"رمز التعديل", fr:"Code d'accès", en:"Access code" },
+  codeLabel: { ar:"أدخل الرمز", fr:"Entrez le code", en:"Enter the code" },
+  toastWrongCode: { ar:"الرمز غير صحيح", fr:"Code incorrect", en:"Wrong code" },
   liquidSection: { ar:"الزجاج السائل (Liquid Glass)", fr:"Verre liquide (Liquid Glass)", en:"Liquid Glass" },
   liquidLabel: { ar:"تفعيل الزجاج السائل", fr:"Activer le verre liquide", en:"Enable liquid glass" },
   liquidHint: { ar:"زجاج لامع بانكسار حقيقي على Chrome وأندرويد، وزجاج ناعم على باقي المتصفحات. يظهر أجمل فوق خلفية ملوّنة.", fr:"Verre brillant avec réfraction réelle sur Chrome/Android, verre doux ailleurs. Plus beau sur un fond coloré.", en:"Shiny glass with real refraction on Chrome/Android, soft glass elsewhere. Looks best over a colorful background." },
@@ -1033,7 +1042,9 @@ function C(id, name_ar, name_fr, name_en, items){
 }
 
 const DEFAULT_SNACK = [
-C("snack-1","قسم جديد","Nouvelle catégorie","New category",[])
+C("dr-burger","برجر","Dar Burger","Dar Burger",[I("dr22","سماش كلاسيك (مضغوط)","Smash Classic (pressé)","Smash Classic (pressed)","29 / 39 DH","100غ / 150غ، لحم مفروم متبل، جبن شيدر، مخلل الخيار، صلصة حارة أو باربيكيو","100g / 150g, viande hachée marinée, fromage cheddar, cornichons, sauce épicée ou sauce BBQ","100g / 150g, marinated minced beef, cheddar cheese, pickles, spicy or BBQ sauce"),I("dr23","سموكي برجر","Smokey Burger","Smokey Burger","35 / 45 DH","100غ / 150غ، خس أخضر، طماطم طازجة، لحم مفروم متبل، جبن إيدام، تفاح مشوي، جمبون ديك رومي، صلصة مدخنة","100g / 150g, salade verte, tomate fraîche, viande hachée marinée, fromage edam, pomme grillée, jambon de dinde, sauce smoke","100g / 150g, green lettuce, fresh tomato, marinated minced beef, edam cheese, grilled apple, turkey ham, smoke sauce"),I("dr24","تكساس","Texas","Texas","35 / 45 DH","100غ / 150غ، خس أخضر، لحم مفروم متبل، جبن شيدر، فطر باريسي مشوي، صلصة تابيناد الزيتون","100g / 150g, salade verte, viande hachée marinée, fromage cheddar, champignons de Paris grillés, sauce tapenade d'olive","100g / 150g, green lettuce, marinated minced beef, cheddar cheese, grilled mushrooms, olive tapenade sauce"),I("dr25","تندوري تشيكن","Tandouri Chicken","Tandouri Chicken","35 / 45 DH","100غ / 150غ، سلطة، طماطم طازجة، فيليه دجاج تندوري، موزاريلا، مخلل البصل الأحمر، حلقات البصل، صلصة النعناع","100g / 150g, salade, tomate fraîche, filet de poulet tandoori, mozzarella, pickles d'oignons rouges, oignon rings, sauce menthe","100g / 150g, salad, fresh tomato, tandoori chicken fillet, mozzarella, red onion pickles, onion rings, mint sauce"),I("dr26","دابل تشيز","Double Cheese","Double Cheese","48 DH","150غ، لحم مفروم مضاعف، صلصة المنزل، شيدر مضاعف، بصل مشوي","150g, double viande hachée, sauce maison, cheddar double, oignon grillé","150g, double minced beef, house sauce, double cheddar, grilled onion"),I("dr27","تشيكن فرايز","Chicken Fries","Chicken Fries","35 / 45 DH","100غ / 150غ، إسكالوب دجاج، خس أخضر، طماطم طازجة، جبن شيدر، صلصة باربيكيو","100g / 150g, escalope de poulet, salade verte, tomate fraîche, fromage cheddar, sauce BBQ","100g / 150g, chicken escalope, green lettuce, fresh tomato, cheddar cheese, BBQ sauce")]),
+C("dr-tacos","طاكوس","Dar Tacos","Dar Tacos",[I("dr28","لحم مفروم (حار وعادي)","Viande hachée (spicy & normal)","Minced beef (spicy & normal)","33 / 43 DH","100غ / 150غ، يقدَّم مع البطاطس المقلية، لحم مفروم، بطاطس مقلية، طماطم مشوية، بصل مقلي، صلصة الجبن، جبن، صلصة المنزل، حار أو عادي","100g / 150g, servi avec frites, viande hachée, frites, tomate grillée, oignons sautés, sauce fromagère, fromage, sauce maison, spicy ou normal","100g / 150g, served with fries, minced beef, fries, grilled tomato, sautéed onions, cheese sauce, cheese, house sauce, spicy or normal"),I("dr29","تاكوس دجاج (حار وعادي)","Tacos poulet (spicy & normal)","Chicken tacos (spicy & normal)","30 / 39 DH","100غ / 150غ، يقدَّم مع البطاطس المقلية، دجاج متبل، بطاطس مقلية، طماطم مشوية، بصل مقلي، صلصة الجبن، جبن، صلصة المنزل، حار أو عادي","100g / 150g, servi avec frites, poulet mariné, frites, tomate grillée, oignons sautés, sauce fromagère, fromage, sauce maison, spicy ou normal","100g / 150g, served with fries, marinated chicken, fries, grilled tomato, sautéed onions, cheese sauce, cheese, house sauce, spicy or normal"),I("dr30","دار إدتناين (حار وعادي)","Dar Idtnayne (spicy & normal)","Dar Idtnayne (spicy & normal)","49 DH","150غ، يقدَّم مع البطاطس المقلية، لحم مفروم، دجاج متبل، بطاطس مقلية، طماطم مشوية، بصل مقلي، صلصة الجبن، جبن، صلصة المنزل، حار أو عادي","150g, servi avec frites, viande hachée, poulet mariné, frites, tomate grillée, oignons sautés, sauce fromagère, fromage, sauce maison, spicy ou normal","150g, served with fries, minced beef, marinated chicken, fries, grilled tomato, sautéed onions, cheese sauce, cheese, house sauce, spicy or normal"),I("dr31","فواكه البحر (حار وعادي)","Fruits de mer (spicy & normal)","Seafood (spicy & normal)","52 DH","150غ، يقدَّم مع البطاطس المقلية، جمبري، كالمار، بطاطس مقلية، طماطم مشوية، بصل مقلي، صلصة الجبن، جبن، صلصة المنزل، حار أو عادي","150g, servi avec frites, crevettes, calamar, frites, tomate grillée, oignons sautés, sauce fromagère, fromage, sauce maison, spicy ou normal","150g, served with fries, shrimp, squid, fries, grilled tomato, sautéed onions, cheese sauce, cheese, house sauce, spicy or normal"),I("dr32","تاكوس غراتيه","Tacos gratiné","Tacos gratiné","+10 DH","","","")]),
+C("dr-extra","إضافات","Extras","Extras",[I("dr33","جبن شيدر","Fromage cheddar","Cheddar cheese","3 DH","","",""),I("dr34","بيض","Œuf","Egg","3 DH","","",""),I("dr35","جمبون","Jambon","Ham","5 DH","","",""),I("dr36","صلصة","Sauce","Sauce","2 DH","","",""),I("dr37","بطاطس مقلية","Frites","Fries","8 DH","","",""),I("dr38","بوتاتوس","Potatoes","Potato wedges","12 DH","","",""),I("dr39","حلقات البصل","Oignons rings","Onion rings","6 DH","","",""),I("dr40","ستيك (100 غ)","Steak (100 g)","Steak (100 g)","15 DH","","","")])
 ];
 const DEFAULT_DATA = {
   cafeName: "Café Name", cafeLogo: "",
@@ -1043,7 +1054,8 @@ const DEFAULT_DATA = {
   menuMeta: { cafe:{ name:{ ar:"", fr:"", en:"" }, image:"" }, snack:{ name:{ ar:"", fr:"", en:"" }, image:"" } },
   snackCategories: DEFAULT_SNACK,
   categories: [
-C("cat-1","قسم جديد","Nouvelle catégorie","New category",[])
+Object.assign(C("dr-leftour","دار الفطور","Dar Leftour (petit déjeuner)","Dar Leftour (breakfast)",[I("dr1","ماتان إكسبرس","Matin Express","Matin Express","29 DH","شوربة، مشروب ساخن حسب الاختيار، فطيرتان، عصير برتقال","Soupe, Boisson chaude au choix, 2 viennoiseries, jus d'orange","Soup, Hot drink of your choice, 2 pastries, orange juice"),I("dr2","مورنينغ","Morning","Morning","35 DH","شوربة، مشروب ساخن حسب الاختيار، عصير برتقال، أومليت ويسترن، خبز، زبادي بالتشيا","Soupe, Boisson chaude au choix, jus d'orange, omelette western, pain, yaourt chia","Soup, Hot drink of your choice, orange juice, Western omelette, bread, chia yogurt"),I("dr3","نكهات أكادير","Saveurs d'Agadir","Saveurs d'Agadir","39 DH","شوربة، مشروب ساخن حسب الاختيار، عصير برتقال، أومليت بالطماطم، خبز، عسل، أملو، جبن بلدي (جبن)، زيت زيتون","Soupe, Boisson chaude au choix, jus d'orange, omelette tomate, pain, miel, amlou, jben, huile d'olive","Soup, Hot drink of your choice, orange juice, tomato omelette, bread, honey, amlou, jben (farmhouse cheese), olive oil"),I("dr4","التقليد الفاسي","Tradition Fassi","Tradition Fassi","39 DH","شوربة، مشروب ساخن حسب الاختيار، عصير برتقال، بيض بالخليع، جبن بلدي (جبن)، عسل، زيت زيتون، زيتون أسود، زبادي، حبوب الشيا","Soupe, Boisson chaude au choix, jus d'orange, œuf à la khlii, jben, miel, huile d'olive, olives noires, yaourt, grains de chia","Soup, Hot drink of your choice, orange juice, egg with khlii, jben (farmhouse cheese), honey, olive oil, black olives, yogurt, chia seeds"),I("dr5","هيلثي فيتاليتي","Healthy Vitalité","Healthy Vitalité","39 DH","شوربة، مشروب ساخن حسب الاختيار، عصير برتقال، توست محمص مع الجبن البلدي، غواكامولي الأفوكادو، بيض عيون، سمسم، جمبون، سلطة المنزل، زبادي، حبوب الشيا","Soupe, Boisson chaude au choix, jus d'orange, toast grillé avec jben, guacamole d'avocat, œuf au plat, sésame, jambon, salade maison, yaourt, grains de chia","Soup, Hot drink of your choice, orange juice, grilled toast with jben, avocado guacamole, fried egg, sesame, ham, house salad, yogurt, chia seeds"),I("dr6","البلدي","Beldi","Beldi","39 DH","شوربة، مشروب ساخن حسب الاختيار، عصير برتقال، مسمن، بغرير، حرشة، زبدة، أملو، عسل، جبن بلدي (جبن)، زيتون أسود، زيت زيتون، سلطة فواكه","Soupe, Boisson chaude au choix, jus d'orange, msemen, baghrir, harcha, beurre, amlou, miel, jben, olives noires, huile d'olive, salade de fruits","Soup, Hot drink of your choice, orange juice, msemen, baghrir, harcha, butter, amlou, honey, jben (farmhouse cheese), black olives, olive oil, fruit salad")]),{schedule:{from:"08:00",to:"12:00"}}),
+Object.assign(C("dr-carte","فطور حسب الطلب","À la carte (petit déjeuner)","À la carte (breakfast)",[I("dr7","بيض عيون (3 حبات)","Œufs au plat (3 pcs)","Fried eggs (3 pcs)","15 DH","","",""),I("dr8","أومليت","Omelette","Omelette","15 DH","","",""),I("dr9","جبن بلدي","Jben","Jben (farmhouse cheese)","5 DH","","",""),I("dr10","زيت زيتون","Huile d'olive","Olive oil","5 DH","","",""),I("dr11","أملو","Amlou","Amlou","5 DH","","",""),I("dr12","عسل","Miel","Honey","4 DH","","",""),I("dr13","غواكامولي الأفوكادو","Guacamole d'avocat","Avocado guacamole","17 DH","","",""),I("dr14","زبادي بالتشيا","Yaourt chia","Chia yogurt","8 DH","","",""),I("dr15","توست","Toast","Toast","2 DH","","",""),I("dr16","كرواسان (حبتان)","Croissants (2 pcs)","Croissants (2 pcs)","15 DH","","",""),I("dr17","قهوة أو شاي","Café ou thé","Coffee or tea","10 DH","","",""),I("dr18","خبز","Pain","Bread","3 DH","","",""),I("dr19","زيتون أسود","Olives noires","Black olives","5 DH","","",""),I("dr20","جبن إيدام","Edam","Edam cheese","12 DH","","",""),I("dr21","جمبون","Jambon","Ham","10 DH","","","")]),{schedule:{from:"08:00",to:"12:00"}})
   ]
 };
 
@@ -1149,6 +1161,7 @@ function applyLang(){
   $("socialHint").textContent = t("socialHint");
   [["emailLabel","emailLabel"],["catSchedLabel","catSchedLabel"],["fAutoReturnLabel","autoReturnLabel"],["curSectionLabel","curSectionLabel"],["curEnabledLabel","curEnabledLabel"],["reviewLabel","reviewLabel"],["offerBtn","offerBtn"],["offerModalTitle","offerModalTitle"],["offEnabledLabel","offerEnabled"],["offCodeLabel","offerCode"],["offFromLabel","offerFrom"],["offToLabel","offerTo"],["offShowHint","offerHint"],["offCopyBtn","offerCopy"]].forEach(p=>{ $(p[0]).textContent = t(p[1]); });
   $("liquidSectionLabel").textContent = t("liquidSection"); $("liquidLabel").textContent = t("liquidLabel"); $("liquidHint").textContent = t("liquidHint"); $("liquidClearLabel").textContent = t("liquidClear"); $("liquidRefractLabel").textContent = t("liquidRefract");
+  $("codeTitle").textContent = t("codeTitle"); $("codeLabel").textContent = t("codeLabel"); $("cancelCodeBtn").textContent = t("cancel"); $("confirmCodeBtn").textContent = t("login");
   $("cancelOfferBtn").textContent = t("cancel"); $("saveOfferBtn").textContent = t("save"); $("offCloseBtn").textContent = t("close");
   ["Ar","Fr","En"].forEach(L=>{ $("offTitle"+L).placeholder = t("offerTitlePh"); $("offText"+L).placeholder = t("offerTextPh"); });
   $("tagColorLabel").textContent = t("tagColorsLabel");
@@ -2302,6 +2315,18 @@ $("saveCountdownBtn").onclick = async ()=>{
 };
 
 /* ---- admin login ---- */
+async function sha256(x){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(x)); return Array.from(new Uint8Array(b)).map(v=>v.toString(16).padStart(2,"0")).join(""); }
+function openCodeModal(){ $("codeInput").value = ""; $("codeOverlay").classList.add("show"); setTimeout(()=> $("codeInput").focus(), 50); }
+$("cancelCodeBtn").onclick = ()=> $("codeOverlay").classList.remove("show");
+$("confirmCodeBtn").onclick = async ()=>{
+  let h = ""; try{ h = await sha256($("codeInput").value); }catch(e){}
+  if(h !== ACCESS_CODE_HASH){ showToast(t("toastWrongCode")); return; }
+  $("codeOverlay").classList.remove("show");
+  if(DEMO_MODE){ enterAdmin(); showToast(t("demoNote")); return; }
+  if(LOGIN_MODE === "code"){ enterAdmin(); showToast(t("toastAdminOn")); return; }
+  $("passInput").value = ""; $("passOverlay").classList.add("show"); setTimeout(()=> $("passInput").focus(), 50);
+};
+$("codeInput").addEventListener("keydown", e=>{ if(e.key === "Enter") $("confirmCodeBtn").click(); });
 let lockTaps = 0, lockTapTimer = null;
 $("lockBtn").onclick = ()=>{
   if(isAdmin){
@@ -2322,10 +2347,7 @@ $("lockBtn").onclick = ()=>{
   lockTapTimer = setTimeout(()=>{ lockTaps = 0; }, 900);
   if(lockTaps < 3) return;
   lockTaps = 0;
-  if(DEMO_MODE){ enterAdmin(); showToast(t("demoNote")); return; }
-  $("passInput").value = "";
-  $("passOverlay").classList.add("show");
-  setTimeout(()=> $("passInput").focus(), 50);
+  openCodeModal();
 };
 $("cancelPassBtn").onclick = ()=> $("passOverlay").classList.remove("show");
 function enterAdmin(){
