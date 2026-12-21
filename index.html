@@ -536,9 +536,16 @@
   body.liquid.refract .cat-btn, body.liquid.refract .menu-pill, body.liquid.refract .choice-card, body.liquid.refract .countdown-banner, body.liquid.refract .social-btn, body.liquid.refract .icon-btn, body.liquid.refract .lang-btn, body.liquid.refract .cat-arrow{ -webkit-backdrop-filter: blur(5px) saturate(1.9) url(#liquidRefract); backdrop-filter: blur(5px) saturate(1.9) url(#liquidRefract); }
   body.liquid .item-card, body.liquid .cat-btn, body.liquid .menu-pill, body.liquid .choice-card, body.liquid .countdown-banner, body.liquid .search-box, body.liquid .social-btn, body.liquid .icon-btn, body.liquid .lang-btn, body.liquid .cat-arrow, body.liquid .review-btn{ background: linear-gradient(135deg, rgba(255,255,255,var(--lg-a1,.1)), rgba(255,255,255,var(--lg-a2,.02)) 45%, rgba(255,255,255,var(--lg-a3,.06))); -webkit-backdrop-filter: blur(var(--lg-blur,2px)) saturate(1.5); backdrop-filter: blur(var(--lg-blur,2px)) saturate(1.5); border:1px solid rgba(255,255,255,.45); }
   body.liquid.refract .item-card, body.liquid.refract .cat-btn, body.liquid.refract .menu-pill, body.liquid.refract .choice-card, body.liquid.refract .countdown-banner, body.liquid.refract .search-box, body.liquid.refract .social-btn, body.liquid.refract .icon-btn, body.liquid.refract .lang-btn, body.liquid.refract .cat-arrow, body.liquid.refract .review-btn{ -webkit-backdrop-filter: blur(var(--lg-blur,2px)) saturate(1.5); backdrop-filter: blur(var(--lg-blur,2px)) saturate(1.5); }
+  #moveList .mini-btn{ margin:4px 4px 4px 0; padding:8px 12px; }
+  #bootLoader{ position:fixed; inset:0; z-index:300; background:#120e0b; display:flex; align-items:center; justify-content:center; transition:opacity .35s ease; }
+  body:not(.loading) #bootLoader{ opacity:0; pointer-events:none; }
+  body.loading{ overflow:hidden; }
+  .boot-spin{ width:42px; height:42px; border-radius:50%; border:4px solid rgba(255,255,255,.15); border-top-color:#ff9a1f; animation:bootspin .8s linear infinite; }
+  @keyframes bootspin{ to{ transform:rotate(360deg); } }
 </style>
 </head>
-<body class="on-landing">
+<body class="on-landing loading">
+<div id="bootLoader"><div class="boot-spin"></div></div>
 <div class="bg-texture pat-beans" id="bgTexture"></div>
 <div class="bg-image-layer" id="bgImageLayer"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="liquidRefract" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="2" seed="7" result="n"/><feGaussianBlur in="n" stdDeviation="3" result="nb"/><feDisplacementMap in="SourceGraphic" in2="nb" scale="34" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>
@@ -843,6 +850,11 @@
     <div class="offer-code" id="offShowCode"></div><div class="hint" id="offShowHint"></div><div class="hint" id="offShowUntil"></div>
     <div class="modal-actions"><button class="btn btn-secondary" id="offCopyBtn"></button><button class="btn btn-primary" id="offCloseBtn"></button></div>
   </div></div>
+<div class="overlay" id="moveOverlay"><div class="modal">
+    <h3 id="moveTitle"></h3>
+    <div id="moveList"></div>
+    <div class="modal-actions"><button class="btn btn-secondary" id="cancelMoveBtn"></button></div>
+  </div></div>
 <input type="file" id="fileInput" accept="image/*" style="display:none;">
 
 <div class="overlay" id="imgLightbox">
@@ -981,6 +993,12 @@ const UI = {
   liquidLabel: { ar:"تفعيل الزجاج السائل", fr:"Activer le verre liquide", en:"Enable liquid glass" },
   liquidHint: { ar:"زجاج لامع بانكسار حقيقي على Chrome وأندرويد، وزجاج ناعم على باقي المتصفحات. يظهر أجمل فوق خلفية ملوّنة.", fr:"Verre brillant avec réfraction réelle sur Chrome/Android, verre doux ailleurs. Plus beau sur un fond coloré.", en:"Shiny glass with real refraction on Chrome/Android, soft glass elsewhere. Looks best over a colorful background." },
   demoNote: { ar:"وضع تجريبي: جرّب كل شيء لكن التعديلات لا تُحفظ", fr:"Mode démo : essayez tout, rien n'est enregistré", en:"Demo mode: try everything, nothing is saved" },
+  moveMenuTitle: { ar:"نقل القسم إلى القائمة الأخرى", fr:"Déplacer vers l'autre menu", en:"Move to the other menu" },
+  movedToast: { ar:"تم نقل القسم إلى القائمة الأخرى", fr:"Catégorie déplacée vers l'autre menu", en:"Category moved to the other menu" },
+  itemEarlier: { ar:"تقديم الصنف", fr:"Monter", en:"Move earlier" },
+  itemLater: { ar:"تأخير الصنف", fr:"Descendre", en:"Move later" },
+  moveItemTitle: { ar:"انقل الصنف إلى قسم", fr:"Déplacer l'article vers une catégorie", en:"Move item to a category" },
+  itemMovedToast: { ar:"تم نقل الصنف", fr:"Article déplacé", en:"Item moved" },
   socialsLabel: { ar:"روابط التواصل (تظهر كشعارات فقط)", fr:"Réseaux sociaux (logos uniquement)", en:"Social links (logos only)" },
   socialHint: { ar:"اكتب الرابط أو اسم الحساب (أو الرقم للواتساب والهاتف)، واترك الحقل فارغًا لإخفاء الشعار.", fr:"Lien ou nom du compte (ou numéro pour WhatsApp et téléphone). Laissez vide pour masquer.", en:"Link or account name (or number for WhatsApp and phone). Leave empty to hide." },
   syncBtn: { ar:"تحديث الترجمات والأوصاف", fr:"Mettre à jour traductions et descriptions", en:"Update translations & descriptions" },
@@ -1174,6 +1192,7 @@ function applyLang(){
   [["emailLabel","emailLabel"],["catSchedLabel","catSchedLabel"],["fAutoReturnLabel","autoReturnLabel"],["curSectionLabel","curSectionLabel"],["curEnabledLabel","curEnabledLabel"],["reviewLabel","reviewLabel"],["offerBtn","offerBtn"],["offerModalTitle","offerModalTitle"],["offEnabledLabel","offerEnabled"],["offCodeLabel","offerCode"],["offFromLabel","offerFrom"],["offToLabel","offerTo"],["offShowHint","offerHint"],["offCopyBtn","offerCopy"]].forEach(p=>{ $(p[0]).textContent = t(p[1]); });
   $("liquidSectionLabel").textContent = t("liquidSection"); $("liquidLabel").textContent = t("liquidLabel"); $("liquidHint").textContent = t("liquidHint"); $("liquidClearLabel").textContent = t("liquidClear"); $("liquidRefractLabel").textContent = t("liquidRefract");
   $("codeTitle").textContent = t("codeTitle"); $("codeLabel").textContent = t("codeLabel"); $("cancelCodeBtn").textContent = t("cancel"); $("confirmCodeBtn").textContent = t("login");
+  $("moveTitle").textContent = t("moveItemTitle"); $("cancelMoveBtn").textContent = t("cancel");
   $("cancelOfferBtn").textContent = t("cancel"); $("saveOfferBtn").textContent = t("save"); $("offCloseBtn").textContent = t("close");
   ["Ar","Fr","En"].forEach(L=>{ $("offTitle"+L).placeholder = t("offerTitlePh"); $("offText"+L).placeholder = t("offerTextPh"); });
   $("tagColorLabel").textContent = t("tagColorsLabel");
@@ -1228,6 +1247,18 @@ async function moveCategory(catId, direction){
 
 async function loadData(){
   await loadLangPref();
+  let cachedStr = "";
+  try{
+    const raw = localStorage.getItem("menu_cache_" + MENU_ROW_ID);
+    if(raw){
+      const c = JSON.parse(raw);
+      if(c && c.categories){
+        menuData = normalizeMenuData(c); cachedStr = JSON.stringify(menuData);
+        const v0 = cats().filter(catVisible); activeCatId = v0[0] ? v0[0].id : (cats()[0] ? cats()[0].id : null);
+        applyTheme(); applyLang(); render(); document.body.classList.remove("loading");
+      }
+    }
+  }catch(e){ cachedStr = ""; }
   try{
     const { data, error } = await sbClient
       .from("menu_data")
@@ -1242,15 +1273,19 @@ async function loadData(){
       await saveData(false);
     }
   }catch(e){
-    menuData = normalizeMenuData(DEFAULT_DATA);
-    try{ await saveData(false); }catch(e2){}
+    if(!cachedStr) menuData = normalizeMenuData(DEFAULT_DATA);
   }
-  const vis = cats().filter(catVisible);
-  activeCatId = vis[0] ? vis[0].id : (cats()[0] ? cats()[0].id : null);
-  applyTheme();
-  applyLang();
-  render();
+  const fresh = JSON.stringify(menuData);
+  try{ localStorage.setItem("menu_cache_" + MENU_ROW_ID, fresh); }catch(e){}
+  if(fresh !== cachedStr){
+    const vis = cats().filter(catVisible);
+    activeCatId = vis[0] ? vis[0].id : (cats()[0] ? cats()[0].id : null);
+    applyTheme();
+    applyLang();
+    render();
+  }
   subscribeToMenuChanges();
+  document.body.classList.remove("loading");
 }
 
 async function saveData(toast=true){
@@ -1259,6 +1294,7 @@ async function saveData(toast=true){
     const { error } = await sbClient
       .from("menu_data")
       .upsert({ id: MENU_ROW_ID, data: menuData, updated_at: new Date().toISOString() });
+    try{ localStorage.setItem("menu_cache_" + MENU_ROW_ID, JSON.stringify(menuData)); }catch(e2){}
     if(error){ showToast(t("toastSaveFailed") + " — " + error.message); return; }
     if(toast) showToast(t("toastSaved"));
   }catch(e){
@@ -1275,6 +1311,7 @@ function subscribeToMenuChanges(){
       (payload)=>{
         if(payload.new && payload.new.data){
           menuData = normalizeMenuData(payload.new.data);
+          try{ localStorage.setItem("menu_cache_" + MENU_ROW_ID, JSON.stringify(menuData)); }catch(e){}
           const vis = isAdmin ? cats() : cats().filter(catVisible);
           if(!vis.find(c=>c.id===activeCatId)){
             activeCatId = vis[0] ? vis[0].id : (cats()[0] ? cats()[0].id : null);
@@ -1315,7 +1352,7 @@ async function syncDefaults(){
   let n = 0;
   [["categories", DEFAULT_DATA.categories], ["snackCategories", DEFAULT_SNACK]].forEach(([key, defs])=>{
     defs.forEach(dc=>{
-      const cat = menuData[key].find(c=>c.id === dc.id);
+      const cat = menuData.categories.concat(menuData.snackCategories).find(c=>c.id === dc.id);
       if(!cat){ menuData[key].push(JSON.parse(JSON.stringify(dc))); n += dc.items.length; return; }
       dc.items.forEach(di=>{
         const it = cat.items.find(i=>i.id === di.id);
@@ -1415,6 +1452,37 @@ function maybeShowOffer(){
 }
 $("offCloseBtn").onclick = ()=> $("offerShowOverlay").classList.remove("show");
 $("offCopyBtn").onclick = async ()=>{ try{ await navigator.clipboard.writeText($("offShowCode").textContent); showToast(t("offerCopied")); }catch(e){} };
+function allCats(){ return menuData.categories.concat(menuData.snackCategories); }
+async function moveItemOrder(catId, itemId, dir){
+  const cat = allCats().find(c=>c.id === catId); if(!cat) return;
+  const i = cat.items.findIndex(x=>x.id === itemId), j = i + dir;
+  if(i < 0 || j < 0 || j >= cat.items.length) return;
+  const tmp = cat.items[i]; cat.items[i] = cat.items[j]; cat.items[j] = tmp;
+  render(); await saveData(false);
+}
+function openMoveItem(catId, itemId){
+  const list = $("moveList"); list.innerHTML = "";
+  [["categories","cafe"],["snackCategories","snack"]].forEach(pair=>{
+    const h = document.createElement("div"); h.className = "section-label"; h.textContent = menuLabel(pair[1]); list.appendChild(h);
+    menuData[pair[0]].forEach(c=>{
+      const b = document.createElement("button"); b.type = "button"; b.className = "mini-btn";
+      b.textContent = pick(c.name) + (c.id === catId ? " ✓" : "");
+      b.onclick = ()=> doMoveItem(catId, itemId, c.id);
+      list.appendChild(b);
+    });
+  });
+  $("moveOverlay").classList.add("show");
+}
+async function doMoveItem(fromId, itemId, toId){
+  $("moveOverlay").classList.remove("show");
+  if(fromId === toId) return;
+  const from = allCats().find(c=>c.id === fromId), to = allCats().find(c=>c.id === toId);
+  if(!from || !to) return;
+  const item = from.items.find(x=>x.id === itemId); if(!item) return;
+  from.items = from.items.filter(x=>x.id !== itemId); to.items.push(item);
+  render(); await saveData(); showToast(t("itemMovedToast"));
+}
+$("cancelMoveBtn").onclick = ()=> $("moveOverlay").classList.remove("show");
 function applyLogoSize(){
   document.documentElement.style.setProperty("--logo-size", (menuData.logoSize || 52) + "px");
 }
@@ -1651,6 +1719,7 @@ function renderCategories(){
         <button type="button" class="cat-icon-btn cat-move-prev-btn" title="${escapeAttr(t("moveCategoryPrev"))}">‹</button>
         <button type="button" class="cat-icon-btn cat-move-next-btn" title="${escapeAttr(t("moveCategoryNext"))}">›</button>
         <button type="button" class="cat-icon-btn cat-edit-btn" title="${escapeAttr(t("editCategory"))}">✎</button>
+        <button type="button" class="cat-icon-btn cat-swap-btn" title="${escapeAttr(t("moveMenuTitle"))}">⇄</button>
         <button type="button" class="cat-icon-btn cat-hide-btn" title="${escapeAttr(t("toggleCategoryVisibility"))}">${cat.hidden ? "👁️" : "🚫"}</button>
       </span>` : ""}
     `;
@@ -1675,6 +1744,14 @@ function renderCategories(){
       btn.querySelector(".cat-edit-btn").onclick = (e)=>{ e.stopPropagation(); openCatModal(cat.id); };
       btn.querySelector(".cat-move-prev-btn").onclick = (e)=>{ e.stopPropagation(); moveCategory(cat.id, -1); };
       btn.querySelector(".cat-move-next-btn").onclick = (e)=>{ e.stopPropagation(); moveCategory(cat.id, 1); };
+      btn.querySelector(".cat-swap-btn").onclick = async (e)=>{
+        e.stopPropagation();
+        const from = activeMenu === "snack" ? "snackCategories" : "categories", to = activeMenu === "snack" ? "categories" : "snackCategories";
+        menuData[from] = menuData[from].filter(c=>c.id !== cat.id);
+        menuData[to].push(cat);
+        const vis = visibleCategories(); activeCatId = vis[0] ? vis[0].id : null;
+        render(); await saveData(); showToast(t("movedToast"));
+      };
       btn.querySelector(".cat-hide-btn").onclick = async (e)=>{
         e.stopPropagation();
         cat.hidden = !cat.hidden;
@@ -1727,6 +1804,9 @@ function renderItems(){
         ${isAdmin ? `<div class="item-actions">
           <button class="mini-btn edit-btn">${escapeHtml(t("edit"))}</button>
           <button class="mini-btn toggle-btn">${escapeHtml(!isAvail(item) ? t("show") : t("hide"))}</button>
+          <button class="mini-btn mv-up" title="${escapeAttr(t("itemEarlier"))}">↑</button>
+          <button class="mini-btn mv-down" title="${escapeAttr(t("itemLater"))}">↓</button>
+          <button class="mini-btn mv-cat" title="${escapeAttr(t("moveItemTitle"))}">⇄</button>
           <button class="mini-btn danger del-btn">${escapeHtml(t("delete"))}</button>
         </div>` : ""}
       </div>
@@ -1746,6 +1826,9 @@ function renderItems(){
       card.querySelector(".edit-btn").onclick = ()=> openItemModal(cat.id, item.id);
       card.querySelector(".toggle-btn").onclick = ()=> toggleAvailability(cat.id, item.id);
       card.querySelector(".del-btn").onclick = ()=> deleteItem(cat.id, item.id);
+      card.querySelector(".mv-up").onclick = ()=> moveItemOrder(cat.id, item.id, -1);
+      card.querySelector(".mv-down").onclick = ()=> moveItemOrder(cat.id, item.id, 1);
+      card.querySelector(".mv-cat").onclick = ()=> openMoveItem(cat.id, item.id);
     } else if(hasImg){
       const imgBox = card.querySelector(".item-img");
       imgBox.classList.add("zoomable");
@@ -2388,6 +2471,7 @@ $("catArrowL").onclick = ()=> $("catStrip").scrollBy({ left:-240, behavior:"smoo
 $("catArrowR").onclick = ()=> $("catStrip").scrollBy({ left:240, behavior:"smooth" });
 ["hNameInput","hTaglineAr","hTaglineFr","hTaglineEn"].forEach(id=> $(id).addEventListener("input", rebuildBrandPickers));
 $("cafeNameDisplay").addEventListener("click", ()=>{ if(!isAdmin) $("lockBtn").click(); });
+setTimeout(()=> document.body.classList.remove("loading"), 7000);
 loadData().then(async ()=>{
   try{ const r = await sbClient.auth.getSession(); if(r.data && r.data.session) enterAdmin(); }catch(e){}
   maybeShowOffer();
