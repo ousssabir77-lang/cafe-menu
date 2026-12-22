@@ -542,6 +542,10 @@
   body.loading{ overflow:hidden; }
   .boot-spin{ width:42px; height:42px; border-radius:50%; border:4px solid rgba(255,255,255,.15); border-top-color:#ff9a1f; animation:bootspin .8s linear infinite; }
   @keyframes bootspin{ to{ transform:rotate(360deg); } }
+  .menu-switch{ flex-wrap:wrap; }
+  .menu-pill{ max-width:none; flex:1 1 140px; }
+  .menu-pill.home-pill{ flex:0 0 auto; }
+  .add-menu-card{ border:2px dashed var(--line); background:transparent; box-shadow:none; opacity:.85; }
 </style>
 </head>
 <body class="on-landing loading">
@@ -582,32 +586,10 @@
 
 <div class="menu-choice" id="menuChoice">
   <div class="choice-title" id="choiceTitle">اختر القائمة</div>
-  <div class="choice-grid">
-    <div class="choice-card" id="chooseCafe" role="button" tabindex="0">
-      <div class="choice-media" id="chooseCafeMedia">🍽️</div>
-      <span class="choice-name" id="chooseCafeName">قائمة المقهى</span>
-      <span class="choice-desc" id="chooseCafeDesc"></span>
-      <div class="choice-admin" id="chooseCafeAdmin">
-        <button type="button" class="mini-btn" id="chooseCafeImgBtn"></button>
-        <button type="button" class="mini-btn" id="chooseCafeNameBtn"></button>
-      </div>
-    </div>
-    <div class="choice-card" id="chooseSnack" role="button" tabindex="0">
-      <div class="choice-media" id="chooseSnackMedia">🍹</div>
-      <span class="choice-name" id="chooseSnackName">قائمة السناك</span>
-      <span class="choice-desc" id="chooseSnackDesc"></span>
-      <div class="choice-admin" id="chooseSnackAdmin">
-        <button type="button" class="mini-btn" id="chooseSnackImgBtn"></button>
-        <button type="button" class="mini-btn" id="chooseSnackNameBtn"></button>
-      </div>
-    </div>
-  </div>
+  <div class="choice-grid" id="choiceGrid"></div>
 </div>
 
-<div class="menu-switch" id="menuSwitch">
-  <button type="button" class="menu-pill" id="pillCafe"></button>
-  <button type="button" class="menu-pill" id="pillSnack"></button>
-</div>
+<div class="menu-switch" id="menuSwitch"></div>
 
 <div class="search-wrap"><div class="search-box"><span>🔍</span><input id="searchInput" type="text"></div></div>
 
@@ -723,6 +705,7 @@
     <div class="field checkbox-row"><input id="curEnabled" type="checkbox"><label style="margin:0" id="curEnabledLabel" for="curEnabled"></label></div>
     <div class="field" style="display:flex;gap:8px"><select id="curCode" style="flex:1"><option value="EUR">EUR €</option><option value="USD">USD $</option><option value="GBP">GBP £</option></select><input id="curRate" type="text" inputmode="decimal" placeholder="0.092"></div>
     <div class="field"><label id="reviewLabel"></label><input id="reviewUrlInput" type="text" placeholder="https://g.page/r/..."></div>
+    <div class="field checkbox-row"><input id="mergedInput" type="checkbox"><label style="margin:0" id="mergedLabel" for="mergedInput"></label></div>
 
     <div class="lang-tabs" id="headerLangTabs">
       <div class="lang-tab" data-lang="ar" id="hTabAr">AR</div>
@@ -999,6 +982,14 @@ const UI = {
   itemLater: { ar:"تأخير الصنف", fr:"Descendre", en:"Move later" },
   moveItemTitle: { ar:"انقل الصنف إلى قسم", fr:"Déplacer l'article vers une catégorie", en:"Move item to a category" },
   itemMovedToast: { ar:"تم نقل الصنف", fr:"Article déplacé", en:"Item moved" },
+  homeBtn: { ar:"القوائم", fr:"Menus", en:"Menus" },
+  mergedLabel: { ar:"إظهار خيار القائمة الكاملة (الأطعمة والمشروبات معًا)", fr:"Afficher l'option menu complet (plats et boissons ensemble)", en:"Show a full-menu option (food and drinks together)" },
+  allMenuName: { ar:"كل القائمة", fr:"Menu complet", en:"Full menu" },
+  allMenuDesc: { ar:"الأطعمة والمشروبات في مكان واحد", fr:"Plats et boissons au même endroit", en:"Food and drinks in one place" },
+  newMenuName: { ar:"قائمة جديدة", fr:"Nouveau menu", en:"New menu" },
+  addMenu: { ar:"إضافة قائمة جديدة", fr:"Ajouter un menu", en:"Add a new menu" },
+  deleteMenuConfirm: { ar:"اضغط للتأكيد", fr:"Confirmer", en:"Tap to confirm" },
+  mergedReadonly: { ar:"في القائمة الكاملة: عدّل الترتيب من القائمة الأصلية", fr:"Dans le menu complet : réorganisez depuis le menu d'origine", en:"In the full menu, reorder from the original menu" },
   socialsLabel: { ar:"روابط التواصل (تظهر كشعارات فقط)", fr:"Réseaux sociaux (logos uniquement)", en:"Social links (logos only)" },
   socialHint: { ar:"اكتب الرابط أو اسم الحساب (أو الرقم للواتساب والهاتف)، واترك الحقل فارغًا لإخفاء الشعار.", fr:"Lien ou nom du compte (ou numéro pour WhatsApp et téléphone). Laissez vide pour masquer.", en:"Link or account name (or number for WhatsApp and phone). Leave empty to hide." },
   syncBtn: { ar:"تحديث الترجمات والأوصاف", fr:"Mettre à jour traductions et descriptions", en:"Update translations & descriptions" },
@@ -1091,8 +1082,20 @@ C("dr-dessert","تحلية","Desserts","Desserts",[I("dq56","كريم برولي
 
 let menuData = null;
 let activeMenu = null; // null = chooser screen, 'cafe' | 'snack'
-function cats(){ return activeMenu === "snack" ? menuData.snackCategories : menuData.categories; }
-function setCats(arr){ if(activeMenu === "snack") menuData.snackCategories = arr; else menuData.categories = arr; }
+function menuSources(){ return [{ key:"cafe", list:menuData.categories }, { key:"snack", list:menuData.snackCategories }].concat((menuData.extraMenus || []).map(x=>({ key:x.id, list:x.categories }))); }
+function allCats(){ return menuSources().reduce((a,m)=>a.concat(m.list), []); }
+function cats(){
+  if(!menuData) return [];
+  if(activeMenu === "all") return allCats();
+  const m = menuSources().find(x=>x.key === activeMenu);
+  return m ? m.list : menuData.categories;
+}
+function setCats(arr){
+  if(activeMenu === "all") return;
+  if(activeMenu === "snack") menuData.snackCategories = arr;
+  else if(activeMenu && activeMenu !== "cafe"){ const x = (menuData.extraMenus || []).find(e=>e.id === activeMenu); if(x) x.categories = arr; }
+  else menuData.categories = arr;
+}
 let isAdmin = false;
 let activeCatId = null;
 let editingItem = { catId: null, itemId: null };
@@ -1193,6 +1196,7 @@ function applyLang(){
   $("liquidSectionLabel").textContent = t("liquidSection"); $("liquidLabel").textContent = t("liquidLabel"); $("liquidHint").textContent = t("liquidHint"); $("liquidClearLabel").textContent = t("liquidClear"); $("liquidRefractLabel").textContent = t("liquidRefract");
   $("codeTitle").textContent = t("codeTitle"); $("codeLabel").textContent = t("codeLabel"); $("cancelCodeBtn").textContent = t("cancel"); $("confirmCodeBtn").textContent = t("login");
   $("moveTitle").textContent = t("moveItemTitle"); $("cancelMoveBtn").textContent = t("cancel");
+  $("mergedLabel").textContent = t("mergedLabel");
   $("cancelOfferBtn").textContent = t("cancel"); $("saveOfferBtn").textContent = t("save"); $("offCloseBtn").textContent = t("close");
   ["Ar","Fr","En"].forEach(L=>{ $("offTitle"+L).placeholder = t("offerTitlePh"); $("offText"+L).placeholder = t("offerTextPh"); });
   $("tagColorLabel").textContent = t("tagColorsLabel");
@@ -1218,13 +1222,16 @@ function normalizeMenuData(md){
   if(!md.bgCustom) md.bgCustom = { color:"", image:"", blur:12 };
   if(!md.bgId) md.bgId = "zellige";
   if(md.cafeLogo === undefined) md.cafeLogo = "";
+  if(!md.extraMenus) md.extraMenus = [];
+  if(md.mergedMenu === undefined) md.mergedMenu = false;
+  if(!md.mergedMeta) md.mergedMeta = { name:{ ar:"", fr:"", en:"" }, image:"" };
   if(!md.menuMeta) md.menuMeta = {};
   ["cafe","snack"].forEach(k=>{
     if(!md.menuMeta[k]) md.menuMeta[k] = { name:{ ar:"", fr:"", en:"" }, image:"" };
   });
   if(!md.snackCategories) md.snackCategories = JSON.parse(JSON.stringify(DEFAULT_SNACK));
   if(!md.countdown) md.countdown = { enabled:false, message:{ ar:"الافتتاح قريبًا!", fr:"Ouverture bientôt !", en:"Opening soon!" }, targetDate:"" };
-  (md.categories || []).concat(md.snackCategories || []).forEach(c=>{
+  (md.categories || []).concat(md.snackCategories || [], ...(md.extraMenus || []).map(x=>x.categories || [])).forEach(c=>{
     if(c.image === undefined) c.image = "";
     if(c.hidden === undefined) c.hidden = false;
   });
@@ -1235,6 +1242,7 @@ function visibleCategories(){
   return isAdmin ? cats() : cats().filter(catVisible);
 }
 async function moveCategory(catId, direction){
+  if(activeMenu === "all"){ showToast(t("mergedReadonly")); return; }
   const idx = cats().findIndex(c=>c.id===catId);
   if(idx === -1) return;
   const newIdx = idx + direction;
@@ -1352,7 +1360,7 @@ async function syncDefaults(){
   let n = 0;
   [["categories", DEFAULT_DATA.categories], ["snackCategories", DEFAULT_SNACK]].forEach(([key, defs])=>{
     defs.forEach(dc=>{
-      const cat = menuData.categories.concat(menuData.snackCategories).find(c=>c.id === dc.id);
+      const cat = allCats().find(c=>c.id === dc.id);
       if(!cat){ menuData[key].push(JSON.parse(JSON.stringify(dc))); n += dc.items.length; return; }
       dc.items.forEach(di=>{
         const it = cat.items.find(i=>i.id === di.id);
@@ -1452,7 +1460,6 @@ function maybeShowOffer(){
 }
 $("offCloseBtn").onclick = ()=> $("offerShowOverlay").classList.remove("show");
 $("offCopyBtn").onclick = async ()=>{ try{ await navigator.clipboard.writeText($("offShowCode").textContent); showToast(t("offerCopied")); }catch(e){} };
-function allCats(){ return menuData.categories.concat(menuData.snackCategories); }
 async function moveItemOrder(catId, itemId, dir){
   const cat = allCats().find(c=>c.id === catId); if(!cat) return;
   const i = cat.items.findIndex(x=>x.id === itemId), j = i + dir;
@@ -1461,10 +1468,11 @@ async function moveItemOrder(catId, itemId, dir){
   render(); await saveData(false);
 }
 function openMoveItem(catId, itemId){
+  $("moveTitle").textContent = t("moveItemTitle");
   const list = $("moveList"); list.innerHTML = "";
-  [["categories","cafe"],["snackCategories","snack"]].forEach(pair=>{
-    const h = document.createElement("div"); h.className = "section-label"; h.textContent = menuLabel(pair[1]); list.appendChild(h);
-    menuData[pair[0]].forEach(c=>{
+  menuSources().forEach(m=>{
+    const h = document.createElement("div"); h.className = "section-label"; h.textContent = menuLabel(m.key); list.appendChild(h);
+    m.list.forEach(c=>{
       const b = document.createElement("button"); b.type = "button"; b.className = "mini-btn";
       b.textContent = pick(c.name) + (c.id === catId ? " ✓" : "");
       b.onclick = ()=> doMoveItem(catId, itemId, c.id);
@@ -1509,35 +1517,96 @@ function chooseMenu(key){
   render();
   window.scrollTo({ top:0, behavior:"smooth" });
 }
-$("chooseCafe").onclick = ()=> chooseMenu("cafe");
-$("chooseSnack").onclick = ()=> chooseMenu("snack");
-$("pillCafe").onclick = ()=>{ if(activeMenu !== "cafe") chooseMenu("cafe"); };
-$("pillSnack").onclick = ()=>{ if(activeMenu !== "snack") chooseMenu("snack"); };
-
-/* ---- menu cards: custom image + custom name (owner) ---- */
-const MENU_KEYS = { cafe:"Cafe", snack:"Snack" };
-function menuLabel(key){
-  const m = (menuData.menuMeta && menuData.menuMeta[key]) || {};
-  return pick(m.name) || t(key === "snack" ? "snackMenuName" : "cafeMenuName");
+function goHome(){
+  activeMenu = null;
+  document.body.classList.add("on-landing");
+  render();
+  window.scrollTo({ top:0, behavior:"smooth" });
 }
+function menuList(){
+  const L = [{ key:"cafe", emoji:"🍽️", desc:t("cafeMenuDesc") }, { key:"snack", emoji:"🍹", desc:t("snackMenuDesc") }];
+  (menuData.extraMenus || []).forEach(x=> L.push({ key:x.id, emoji:"📋", desc:"", extra:true }));
+  if(menuData.mergedMenu) L.push({ key:"all", emoji:"🍴", desc:t("allMenuDesc") });
+  return L;
+}
+function getMeta(key){
+  if(key === "all") return menuData.mergedMeta;
+  if(key === "cafe" || key === "snack") return menuData.menuMeta[key];
+  return (menuData.extraMenus || []).find(x=>x.id === key) || { name:{}, image:"" };
+}
+function menuLabel(key){
+  const m = getMeta(key) || {};
+  return pick(m.name) || t(key === "snack" ? "snackMenuName" : key === "all" ? "allMenuName" : key === "cafe" ? "cafeMenuName" : "newMenuName");
+}
+function mkBtn(txt, cls, fn){ const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = txt; b.onclick = fn; return b; }
 function renderMenuChoice(){
-  Object.keys(MENU_KEYS).forEach(key=>{
-    const cap = MENU_KEYS[key];
-    const meta = menuData.menuMeta[key];
-    const hasImg = !!meta.image;
-    const media = $("choose"+cap+"Media");
-    media.className = "choice-media" + (isAdmin ? " editable" : "") + (hasImg ? " has-img" : "");
-    media.innerHTML = hasImg ? `<img src="${escapeAttr(meta.image)}" alt="">` : (key === "snack" ? "🍹" : "🍽️");
-    $("choose"+cap+"Name").textContent = menuLabel(key);
-    $("choose"+cap+"Desc").textContent = t(key === "snack" ? "snackMenuDesc" : "cafeMenuDesc");
-    $("choose"+cap+"Admin").style.display = isAdmin ? "flex" : "none";
-    $("choose"+cap+"ImgBtn").textContent = t("menuImageBtn");
-    $("choose"+cap+"NameBtn").textContent = t("menuNameBtn");
-    $("pill"+cap).innerHTML = (hasImg
-      ? `<span class="cat-thumb"><img src="${escapeAttr(meta.image)}" alt=""></span>`
-      : `<span>${key === "snack" ? "🍹" : "🍽️"}</span>`) + `<span>${escapeHtml(menuLabel(key))}</span>`;
-    $("pill"+cap).classList.toggle("active", activeMenu === key);
+  const grid = $("choiceGrid"), sw = $("menuSwitch"); if(!grid || !sw || !menuData) return;
+  grid.innerHTML = ""; sw.innerHTML = "";
+  sw.appendChild(mkBtn("🏠 " + t("homeBtn"), "menu-pill home-pill", goHome));
+  menuList().forEach(m=>{
+    const meta = getMeta(m.key), hasImg = !!meta.image;
+    const card = document.createElement("div"); card.className = "choice-card"; card.setAttribute("role", "button"); card.tabIndex = 0;
+    card.onclick = ()=> chooseMenu(m.key);
+    card.addEventListener("keydown", e=>{ if(e.key === "Enter" && e.target === card) chooseMenu(m.key); });
+    const media = document.createElement("div"); media.className = "choice-media" + (isAdmin ? " editable" : "") + (hasImg ? " has-img" : "");
+    media.innerHTML = hasImg ? `<img src="${escapeAttr(meta.image)}" alt="">` : m.emoji;
+    if(isAdmin){
+      media.addEventListener("click", e=>{ e.stopPropagation(); openMenuFilePicker(m.key); });
+      media.addEventListener("dragover", e=>{ e.preventDefault(); media.classList.add("dragover"); });
+      media.addEventListener("dragleave", ()=> media.classList.remove("dragover"));
+      media.addEventListener("drop", e=>{ e.preventDefault(); e.stopPropagation(); media.classList.remove("dragover"); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if(f) handleMenuImageFile(m.key, f); });
+    }
+    card.appendChild(media);
+    const nm = document.createElement("span"); nm.className = "choice-name"; nm.textContent = menuLabel(m.key); card.appendChild(nm);
+    if(m.desc){ const d = document.createElement("span"); d.className = "choice-desc"; d.textContent = m.desc; card.appendChild(d); }
+    if(isAdmin){
+      const ad = document.createElement("div"); ad.className = "choice-admin"; ad.style.display = "flex";
+      ad.appendChild(mkBtn(t("menuImageBtn"), "mini-btn", e=>{ e.stopPropagation(); openMenuFilePicker(m.key); }));
+      ad.appendChild(mkBtn(t("menuNameBtn"), "mini-btn", e=>{ e.stopPropagation(); openMenuNameModal(m.key); }));
+      if(m.extra){
+        const del = mkBtn(t("delete"), "mini-btn danger", async e=>{
+          e.stopPropagation();
+          if(del.dataset.arm !== "1"){ del.dataset.arm = "1"; del.textContent = t("deleteMenuConfirm"); setTimeout(()=>{ del.dataset.arm = ""; del.textContent = t("delete"); }, 4000); return; }
+          menuData.extraMenus = menuData.extraMenus.filter(x=>x.id !== m.key); render(); await saveData();
+        });
+        ad.appendChild(del);
+      }
+      card.appendChild(ad);
+    }
+    grid.appendChild(card);
+    const pill = document.createElement("button"); pill.type = "button"; pill.className = "menu-pill" + (activeMenu === m.key ? " active" : "");
+    pill.innerHTML = (hasImg ? `<span class="cat-thumb"><img src="${escapeAttr(meta.image)}" alt=""></span>` : `<span>${m.emoji}</span>`) + `<span>${escapeHtml(menuLabel(m.key))}</span>`;
+    pill.onclick = ()=>{ if(activeMenu !== m.key) chooseMenu(m.key); };
+    sw.appendChild(pill);
   });
+  if(isAdmin){
+    const add = document.createElement("div"); add.className = "choice-card add-menu-card"; add.setAttribute("role", "button"); add.tabIndex = 0;
+    add.innerHTML = `<div class="choice-media">＋</div><span class="choice-name">${escapeHtml(t("addMenu"))}</span>`;
+    add.onclick = addMenu; grid.appendChild(add);
+  }
+}
+async function addMenu(){
+  const x = { id:"x" + Math.random().toString(36).slice(2,7), name:{ ar:"قائمة جديدة", fr:"Nouveau menu", en:"New menu" }, image:"", categories:[{ id:uid("cat"), name:{ ar:"قسم جديد", fr:"Nouvelle catégorie", en:"New category" }, items:[], image:"", hidden:false }] };
+  menuData.extraMenus = (menuData.extraMenus || []).concat([x]);
+  render(); await saveData(); openMenuNameModal(x.id);
+}
+function openMoveCat(catId){
+  if(activeMenu === "all"){ showToast(t("mergedReadonly")); return; }
+  $("moveTitle").textContent = t("moveMenuTitle");
+  const list = $("moveList"); list.innerHTML = "";
+  menuSources().forEach(m=> list.appendChild(mkBtn(menuLabel(m.key) + (m.key === (activeMenu || "cafe") ? " ✓" : ""), "mini-btn", ()=> doMoveCat(catId, m.key))));
+  $("moveOverlay").classList.add("show");
+}
+async function doMoveCat(catId, toKey){
+  $("moveOverlay").classList.remove("show");
+  const src = menuSources(), from = src.find(m=>m.list.some(c=>c.id === catId)), to = src.find(m=>m.key === toKey);
+  if(!from || !to || from.key === to.key) return;
+  const cat = from.list.find(c=>c.id === catId);
+  const setList = (m, arr)=>{ if(m.key === "cafe") menuData.categories = arr; else if(m.key === "snack") menuData.snackCategories = arr; else menuData.extraMenus.find(x=>x.id === m.key).categories = arr; };
+  const fromNew = from.list.filter(c=>c.id !== catId), toNew = to.list.concat([cat]);
+  setList(from, fromNew); setList(to, toNew);
+  const vis = visibleCategories(); activeCatId = vis[0] ? vis[0].id : null;
+  render(); await saveData(); showToast(t("movedToast"));
 }
 function openMenuFilePicker(key){
   currentImageTarget = { type:"menu", key };
@@ -1555,7 +1624,7 @@ async function handleMenuImageFile(key, file){
     });
     if(upErr){ showToast(t("toastImageFailed") + " — " + upErr.message); return; }
     const { data: pub } = sbClient.storage.from(IMAGES_BUCKET).getPublicUrl(path);
-    menuData.menuMeta[key].image = pub.publicUrl;
+    getMeta(key).image = pub.publicUrl;
     render();
     await saveData();
   }catch(e){
@@ -1565,7 +1634,7 @@ async function handleMenuImageFile(key, file){
 let editingMenuKey = null;
 function openMenuNameModal(key){
   editingMenuKey = key;
-  const name = menuData.menuMeta[key].name || {};
+  const name = getMeta(key).name || {};
   $("menuNameAr").value = name.ar || "";
   $("menuNameFr").value = name.fr || "";
   $("menuNameEn").value = name.en || "";
@@ -1576,7 +1645,7 @@ function openMenuNameModal(key){
 $("cancelMenuNameBtn").onclick = ()=> $("menuNameOverlay").classList.remove("show");
 $("saveMenuNameBtn").onclick = async ()=>{
   if(!editingMenuKey) return;
-  menuData.menuMeta[editingMenuKey].name = {
+  getMeta(editingMenuKey).name = {
     ar: $("menuNameAr").value.trim(),
     fr: $("menuNameFr").value.trim(),
     en: $("menuNameEn").value.trim()
@@ -1585,24 +1654,6 @@ $("saveMenuNameBtn").onclick = async ()=>{
   render();
   await saveData();
 };
-Object.keys(MENU_KEYS).forEach(key=>{
-  const cap = MENU_KEYS[key];
-  const media = $("choose"+cap+"Media");
-  media.addEventListener("click", (e)=>{ if(isAdmin){ e.stopPropagation(); openMenuFilePicker(key); } });
-  media.addEventListener("dragover", (e)=>{ if(!isAdmin) return; e.preventDefault(); media.classList.add("dragover"); });
-  media.addEventListener("dragleave", ()=> media.classList.remove("dragover"));
-  media.addEventListener("drop", (e)=>{
-    if(!isAdmin) return;
-    e.preventDefault(); e.stopPropagation();
-    media.classList.remove("dragover");
-    const file = e.dataTransfer.files && e.dataTransfer.files[0];
-    if(file) handleMenuImageFile(key, file);
-  });
-  $("choose"+cap+"ImgBtn").onclick = (e)=>{ e.stopPropagation(); openMenuFilePicker(key); };
-  $("choose"+cap+"NameBtn").onclick = (e)=>{ e.stopPropagation(); openMenuNameModal(key); };
-  $("choose"+cap).addEventListener("keydown", (e)=>{ if(e.key === "Enter" && e.target === e.currentTarget) chooseMenu(key); });
-});
-
 let countdownInterval = null;
 function renderCountdownBanner(){
   const cd = menuData.countdown || { enabled:false };
@@ -1744,14 +1795,7 @@ function renderCategories(){
       btn.querySelector(".cat-edit-btn").onclick = (e)=>{ e.stopPropagation(); openCatModal(cat.id); };
       btn.querySelector(".cat-move-prev-btn").onclick = (e)=>{ e.stopPropagation(); moveCategory(cat.id, -1); };
       btn.querySelector(".cat-move-next-btn").onclick = (e)=>{ e.stopPropagation(); moveCategory(cat.id, 1); };
-      btn.querySelector(".cat-swap-btn").onclick = async (e)=>{
-        e.stopPropagation();
-        const from = activeMenu === "snack" ? "snackCategories" : "categories", to = activeMenu === "snack" ? "categories" : "snackCategories";
-        menuData[from] = menuData[from].filter(c=>c.id !== cat.id);
-        menuData[to].push(cat);
-        const vis = visibleCategories(); activeCatId = vis[0] ? vis[0].id : null;
-        render(); await saveData(); showToast(t("movedToast"));
-      };
+      btn.querySelector(".cat-swap-btn").onclick = (e)=>{ e.stopPropagation(); openMoveCat(cat.id); };
       btn.querySelector(".cat-hide-btn").onclick = async (e)=>{
         e.stopPropagation();
         cat.hidden = !cat.hidden;
@@ -1762,7 +1806,7 @@ function renderCategories(){
     }
     strip.appendChild(btn);
   });
-  $("catEditRow").style.display = isAdmin ? "flex" : "none";
+  $("catEditRow").style.display = (isAdmin && activeMenu !== "all") ? "flex" : "none";
   requestAnimationFrame(updateCatArrows);
 }
 
@@ -2205,7 +2249,7 @@ $("editHeaderBtn").onclick = ()=>{
   logoSizeBefore = menuData.logoSize || 52;
   $("hideNameInput").checked = !!menuData.hideName;
   $("hideTagInput").checked = !!menuData.hideTag;
-  const cu = menuData.currency || {}; $("curEnabled").checked = !!cu.enabled; $("curCode").value = cu.code || "EUR"; $("curRate").value = cu.rate || 0.092; $("reviewUrlInput").value = menuData.reviewUrl || "";
+  const cu = menuData.currency || {}; $("curEnabled").checked = !!cu.enabled; $("curCode").value = cu.code || "EUR"; $("curRate").value = cu.rate || 0.092; $("reviewUrlInput").value = menuData.reviewUrl || ""; $("mergedInput").checked = !!menuData.mergedMenu;
   const sf = $("socialFields"); sf.innerHTML = "";
   Object.keys(SOCIALS).forEach(k=>{
     const i = document.createElement("input"); i.type = "text"; i.id = "soc_" + k;
@@ -2223,6 +2267,7 @@ $("saveHeaderBtn").onclick = async ()=>{
   Object.keys(SOCIALS).forEach(k=>{ const el = $("soc_" + k); menuData.socials[k] = el ? el.value.trim() : ""; });
   menuData.currency = { enabled: $("curEnabled").checked, code: $("curCode").value, rate: parseFloat(String($("curRate").value).replace(",", ".")) || 0 };
   menuData.reviewUrl = $("reviewUrlInput").value.trim();
+  menuData.mergedMenu = $("mergedInput").checked;
   menuData.hideName = $("hideNameInput").checked;
   menuData.hideTag = $("hideTagInput").checked;
   if(brandDraft) menuData.brandColors = brandDraft;
