@@ -988,7 +988,7 @@ const UI = {
   allMenuDesc: { ar:"الأطعمة والمشروبات في مكان واحد", fr:"Plats et boissons au même endroit", en:"Food and drinks in one place" },
   newMenuName: { ar:"قائمة جديدة", fr:"Nouveau menu", en:"New menu" },
   addMenu: { ar:"إضافة قائمة جديدة", fr:"Ajouter un menu", en:"Add a new menu" },
-  deleteMenuConfirm: { ar:"اضغط للتأكيد", fr:"Confirmer", en:"Tap to confirm" },
+  deleteMenuConfirm: { ar:"اضغط للتأكيد (يحذف أقسامها)", fr:"Confirmer (supprime ses catégories)", en:"Tap to confirm (deletes its categories)" },
   mergedReadonly: { ar:"في القائمة الكاملة: عدّل الترتيب من القائمة الأصلية", fr:"Dans le menu complet : réorganisez depuis le menu d'origine", en:"In the full menu, reorder from the original menu" },
   socialsLabel: { ar:"روابط التواصل (تظهر كشعارات فقط)", fr:"Réseaux sociaux (logos uniquement)", en:"Social links (logos only)" },
   socialHint: { ar:"اكتب الرابط أو اسم الحساب (أو الرقم للواتساب والهاتف)، واترك الحقل فارغًا لإخفاء الشعار.", fr:"Lien ou nom du compte (ou numéro pour WhatsApp et téléphone). Laissez vide pour masquer.", en:"Link or account name (or number for WhatsApp and phone). Leave empty to hide." },
@@ -1082,13 +1082,14 @@ C("dr-dessert","تحلية","Desserts","Desserts",[I("dq56","كريم برولي
 
 let menuData = null;
 let activeMenu = null; // null = chooser screen, 'cafe' | 'snack'
-function menuSources(){ return [{ key:"cafe", list:menuData.categories }, { key:"snack", list:menuData.snackCategories }].concat((menuData.extraMenus || []).map(x=>({ key:x.id, list:x.categories }))); }
+function menuSources(){ return [{ key:"cafe", list:menuData.categories }, { key:"snack", list:menuData.snackCategories }].filter(m=>!(menuData.deletedMenus || []).includes(m.key)).concat((menuData.extraMenus || []).map(x=>({ key:x.id, list:x.categories }))); }
 function allCats(){ return menuSources().reduce((a,m)=>a.concat(m.list), []); }
 function cats(){
   if(!menuData) return [];
   if(activeMenu === "all") return allCats();
   const m = menuSources().find(x=>x.key === activeMenu);
-  return m ? m.list : menuData.categories;
+  const first = menuSources()[0];
+  return m ? m.list : (first ? first.list : []);
 }
 function setCats(arr){
   if(activeMenu === "all") return;
@@ -1222,6 +1223,7 @@ function normalizeMenuData(md){
   if(!md.bgCustom) md.bgCustom = { color:"", image:"", blur:12 };
   if(!md.bgId) md.bgId = "zellige";
   if(md.cafeLogo === undefined) md.cafeLogo = "";
+  if(!md.deletedMenus) md.deletedMenus = [];
   if(!md.extraMenus) md.extraMenus = [];
   if(md.mergedMenu === undefined) md.mergedMenu = false;
   if(!md.mergedMeta) md.mergedMeta = { name:{ ar:"", fr:"", en:"" }, image:"" };
@@ -1334,6 +1336,13 @@ function subscribeToMenuChanges(){
 function uid(prefix){ return prefix + "-" + Math.random().toString(36).slice(2,9); }
 
 function render(){
+  if(!isAdmin && activeMenu === null && menuData){
+    const L0 = menuList();
+    if(L0.length === 1){
+      activeMenu = L0[0].key; document.body.classList.remove("on-landing");
+      const v0 = visibleCategories(); activeCatId = v0[0] ? v0[0].id : (cats()[0] ? cats()[0].id : null);
+    }
+  }
   renderBrand();
   $("themeBtn").style.display = isAdmin ? "flex" : "none";
   $("countdownBtn").style.display = isAdmin ? "flex" : "none";
@@ -1359,6 +1368,7 @@ async function syncDefaults(){
   syncArmed = false; btn.textContent = t("syncBtn");
   let n = 0;
   [["categories", DEFAULT_DATA.categories], ["snackCategories", DEFAULT_SNACK]].forEach(([key, defs])=>{
+    if((menuData.deletedMenus || []).includes(key === "categories" ? "cafe" : "snack")) return;
     defs.forEach(dc=>{
       const cat = allCats().find(c=>c.id === dc.id);
       if(!cat){ menuData[key].push(JSON.parse(JSON.stringify(dc))); n += dc.items.length; return; }
@@ -1524,7 +1534,9 @@ function goHome(){
   window.scrollTo({ top:0, behavior:"smooth" });
 }
 function menuList(){
-  const L = [{ key:"cafe", emoji:"🍽️", desc:t("cafeMenuDesc") }, { key:"snack", emoji:"🍹", desc:t("snackMenuDesc") }];
+  const del = menuData.deletedMenus || [], L = [];
+  if(!del.includes("cafe")) L.push({ key:"cafe", emoji:"🍽️", desc:t("cafeMenuDesc") });
+  if(!del.includes("snack")) L.push({ key:"snack", emoji:"🍹", desc:t("snackMenuDesc") });
   (menuData.extraMenus || []).forEach(x=> L.push({ key:x.id, emoji:"📋", desc:"", extra:true }));
   if(menuData.mergedMenu) L.push({ key:"all", emoji:"🍴", desc:t("allMenuDesc") });
   return L;
@@ -1542,7 +1554,8 @@ function mkBtn(txt, cls, fn){ const b = document.createElement("button"); b.type
 function renderMenuChoice(){
   const grid = $("choiceGrid"), sw = $("menuSwitch"); if(!grid || !sw || !menuData) return;
   grid.innerHTML = ""; sw.innerHTML = "";
-  sw.appendChild(mkBtn("🏠 " + t("homeBtn"), "menu-pill home-pill", goHome));
+  sw.style.display = (!isAdmin && menuList().length <= 1) ? "none" : "";
+  sw.appendChild(mkBtn((LANG_META[currLang].dir === "rtl" ? "→ " : "← ") + t("homeBtn"), "menu-pill home-pill", goHome));
   menuList().forEach(m=>{
     const meta = getMeta(m.key), hasImg = !!meta.image;
     const card = document.createElement("div"); card.className = "choice-card"; card.setAttribute("role", "button"); card.tabIndex = 0;
@@ -1563,11 +1576,15 @@ function renderMenuChoice(){
       const ad = document.createElement("div"); ad.className = "choice-admin"; ad.style.display = "flex";
       ad.appendChild(mkBtn(t("menuImageBtn"), "mini-btn", e=>{ e.stopPropagation(); openMenuFilePicker(m.key); }));
       ad.appendChild(mkBtn(t("menuNameBtn"), "mini-btn", e=>{ e.stopPropagation(); openMenuNameModal(m.key); }));
-      if(m.extra){
+      if(m.key !== "all" && menuList().filter(x=>x.key !== "all").length > 1){
         const del = mkBtn(t("delete"), "mini-btn danger", async e=>{
           e.stopPropagation();
           if(del.dataset.arm !== "1"){ del.dataset.arm = "1"; del.textContent = t("deleteMenuConfirm"); setTimeout(()=>{ del.dataset.arm = ""; del.textContent = t("delete"); }, 4000); return; }
-          menuData.extraMenus = menuData.extraMenus.filter(x=>x.id !== m.key); render(); await saveData();
+          if(m.key === "cafe"){ menuData.categories = []; menuData.deletedMenus = (menuData.deletedMenus || []).concat(["cafe"]); }
+          else if(m.key === "snack"){ menuData.snackCategories = []; menuData.deletedMenus = (menuData.deletedMenus || []).concat(["snack"]); }
+          else menuData.extraMenus = menuData.extraMenus.filter(x=>x.id !== m.key);
+          if(activeMenu === m.key) activeMenu = null;
+          render(); await saveData();
         });
         ad.appendChild(del);
       }
