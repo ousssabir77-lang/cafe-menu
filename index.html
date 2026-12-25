@@ -546,6 +546,8 @@
   .menu-pill{ max-width:none; flex:1 1 140px; }
   .menu-pill.home-pill{ flex:0 0 auto; }
   .add-menu-card{ border:2px dashed var(--line); background:transparent; box-shadow:none; opacity:.85; }
+  .menu-pill.back-btn{ flex:0 0 44px; width:44px; height:44px; max-width:44px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--cream); background:linear-gradient(135deg, rgba(255,255,255,.2), rgba(255,255,255,.05) 55%, rgba(255,255,255,.12)); -webkit-backdrop-filter:blur(8px) saturate(1.6); backdrop-filter:blur(8px) saturate(1.6); border:1px solid rgba(255,255,255,.38); box-shadow:inset 0 1.5px 0 rgba(255,255,255,.65), inset 0 -1px 0 rgba(255,255,255,.18), 0 6px 18px rgba(0,0,0,.3); }
+  .menu-pill.back-btn svg{ width:22px; height:22px; }
 </style>
 </head>
 <body class="on-landing loading">
@@ -1555,7 +1557,10 @@ function renderMenuChoice(){
   const grid = $("choiceGrid"), sw = $("menuSwitch"); if(!grid || !sw || !menuData) return;
   grid.innerHTML = ""; sw.innerHTML = "";
   sw.style.display = (!isAdmin && menuList().length <= 1) ? "none" : "";
-  sw.appendChild(mkBtn((LANG_META[currLang].dir === "rtl" ? "→ " : "← ") + t("homeBtn"), "menu-pill home-pill", goHome));
+  const back = mkBtn("", "menu-pill home-pill back-btn", goHome);
+  back.setAttribute("aria-label", t("homeBtn")); back.title = t("homeBtn");
+  back.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="${LANG_META[currLang].dir === "rtl" ? "" : "transform:scaleX(-1)"}"><path d="M9 5l7 7-7 7"/></svg>`;
+  sw.appendChild(back);
   menuList().forEach(m=>{
     const meta = getMeta(m.key), hasImg = !!meta.image;
     const card = document.createElement("div"); card.className = "choice-card"; card.setAttribute("role", "button"); card.tabIndex = 0;
